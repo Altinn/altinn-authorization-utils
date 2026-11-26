@@ -184,11 +184,11 @@ internal sealed class GitHubService(AltinnRepositoryAccessor repositoryAccessor,
                 {
                     Description = description,
                 });
-                context.Console.StdErr.Write(Markup.FromInterpolated($"Set deployment [green]{deployment.Id}[/] status to [cyan]{state}[/].\n"));
+                context.Console.StdErr.Write(Markup.FromInterpolated($"Set deployment [green]{deployment.Id}[/] for [cyan]{deployment.Environment}[/] status to [cyan]{state}[/].\n"));
             }
             catch (ApiException ex)
             {
-                context.Console.StdErr.Write(Markup.FromInterpolated($"[red]Failed to set deployment {deployment.Id} status to {state}: {ex.Message}[/]\n"));
+                context.Console.StdErr.Write(Markup.FromInterpolated($"[red]Failed to set deployment {deployment.Id} for {deployment.Environment} status to {state}: {ex.Message}[/]\n"));
                 context.ReturnCode = 1;
             }
         }
