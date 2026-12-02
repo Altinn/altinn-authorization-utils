@@ -12,6 +12,28 @@ namespace Altinn.Authorization.ServiceDefaults.Tests;
 
 public class AltinnCacheRegistrationTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RepeatedRegistration_Throws(bool useDescriptorOverload)
+    {
+        var builder = CreateBuilder();
+        builder.Services.AddSingleton(new AltinnServiceDescriptor("test", AltinnEnvironment.Create("TEST"), flags: default));
+        builder.AddAltinnCache("test");
+
+        Should.Throw<InvalidOperationException>(() =>
+        {
+            if (useDescriptorOverload)
+            {
+                builder.AddAltinnCache();
+            }
+            else
+            {
+                builder.AddAltinnCache("test");
+            }
+        });
+    }
+
     [Fact]
     public async Task Unconfigured_UsesLocalCacheWithoutHostedServices()
     {
