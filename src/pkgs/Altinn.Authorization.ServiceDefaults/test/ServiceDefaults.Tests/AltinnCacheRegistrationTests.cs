@@ -183,7 +183,7 @@ public class AltinnCacheRegistrationTests
     [Theory]
     [InlineData("")]
     [InlineData("named-cache")]
-    public void ConfigurationReload_UpdatesRedisCacheOptions_WhenOnlyPasswordChanges(string name)
+    public void ConfigurationReload_UpdatesRedisCacheOptions_WhenConnectionSettingsChange(string name)
     {
         var builder = CreateBuilder(new()
         {
@@ -197,18 +197,25 @@ public class AltinnCacheRegistrationTests
         var monitor = host.Services.GetRequiredService<IOptionsMonitor<RedisCacheOptions>>();
         var original = monitor.Get(name);
         original.ConfigurationOptions.ShouldNotBeNull().Password.ShouldBe("original-password");
+        var previous = original;
 
         foreach (var password in new[] { "rotated-password", "rotated-again" })
         {
             builder.Configuration["Altinn:Cache:Valkey:Password"] = password;
+            builder.Configuration["Altinn:Cache:Valkey:Username"] = $"app-{password}";
+            builder.Configuration["Altinn:Cache:Valkey:Host"] = $"valkey-{password}:6380";
             ((IConfigurationRoot)builder.Configuration).Reload();
 
             var updated = monitor.Get(name);
-            updated.ShouldNotBeSameAs(original);
+            updated.ShouldNotBeSameAs(previous);
+            original.ConfigurationOptions.Password.ShouldBe(password);
+            original.ConfigurationOptions.User.ShouldBe($"app-{password}");
+            original.ConfigurationOptions.EndPoints.ShouldHaveSingleItem().ShouldBe(new System.Net.DnsEndPoint($"valkey-{password}", 6380));
             var connection = updated.ConfigurationOptions.ShouldNotBeNull();
             connection.Password.ShouldBe(password);
-            connection.User.ShouldBe("app");
-            connection.EndPoints.ShouldHaveSingleItem().ShouldBe(new System.Net.DnsEndPoint("valkey", 6379));
+            connection.User.ShouldBe($"app-{password}");
+            connection.EndPoints.ShouldHaveSingleItem().ShouldBe(new System.Net.DnsEndPoint($"valkey-{password}", 6380));
+            previous = updated;
         }
     }
 

@@ -29,7 +29,7 @@ Calls without entry options use the configured cache lifetimes. When supplying `
 | `Altinn:Cache:DefaultLocalCacheExpiration` | Optional. Default lifetime in memory without a distributed tier. Default `00:05:00`, minimum `00:00:10` |
 | `Altinn:Cache:DefaultLocalCacheExpirationWithDistributedCache` | Optional. Default lifetime in memory with a distributed tier. Default `00:00:30`, minimum `00:00:10` |
 
-Password changes are not refreshed automatically; restart the pod after rotating credentials. The client does not use TLS; the service mesh encrypts the traffic.
+Password changes from reloadable configuration are applied to subsequent connection handshakes without restarting the application. Secret-backed environment variables still require a pod restart to receive a new value. The client does not use TLS; the service mesh encrypts the traffic.
 
 Example Kubernetes configuration:
 
