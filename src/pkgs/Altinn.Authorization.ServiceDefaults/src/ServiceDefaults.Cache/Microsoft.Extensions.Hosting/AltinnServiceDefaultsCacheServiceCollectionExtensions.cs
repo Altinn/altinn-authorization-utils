@@ -57,6 +57,13 @@ public static class AltinnServiceDefaultsCacheServiceCollectionExtensions
             var services = builder.Services;
             var logger = AltinnPreStartLogger.Create(builder.Configuration, nameof(AltinnServiceDefaultsCacheServiceCollectionExtensions));
 
+            var cacheBuilder = services.AddHybridCache();
+            if (services.Contains(Marker.Descriptor))
+            {
+                ThrowHelper.ThrowInvalidOperationException("Altinn cache has already been registered.");
+            }
+
+            services.Add(Marker.Descriptor);
             AltinnCacheSettings settings = new();
             builder.Configuration.GetSection(AltinnCacheSettings.SectionName).Bind(settings);
             configure?.Invoke(settings);
@@ -67,7 +74,6 @@ public static class AltinnServiceDefaultsCacheServiceCollectionExtensions
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
-            var cacheBuilder = services.AddHybridCache();
             services.AddSingleton<IConfigureOptions<HybridCacheOptions>, ConfigureHybridCacheOptionsFromAltinnCacheSettings>();
 
             if (settings.Valkey is { Enabled: true })
@@ -84,5 +90,10 @@ public static class AltinnServiceDefaultsCacheServiceCollectionExtensions
 
             return cacheBuilder;
         }
+    }
+
+    private sealed class Marker
+    {
+        public static readonly ServiceDescriptor Descriptor = ServiceDescriptor.Singleton<Marker, Marker>();
     }
 }
