@@ -39,30 +39,26 @@ public sealed class AltinnValkeyCacheSettings
     public string? Password { get; set; }
 
     /// <summary>
-    /// Creates connection options with no TLS (the mesh encrypts), 200 ms timeouts, no abort when the first connect
+    /// Configures connection options with no TLS (the mesh encrypts), 200 ms timeouts, no abort when the first connect
     /// fails, and fail-fast behavior while disconnected.
     /// </summary>
-    internal ConfigurationOptions CreateConfigurationOptions()
+    internal void ConfigureConfigurationOptions(ConfigurationOptions options)
     {
         if (!Enabled)
         {
             ThrowHelper.ThrowInvalidOperationException("Valkey is not enabled");
         }
 
-        var options = new ConfigurationOptions
-        {
-            User = Username,
-            Password = Password,
-            AbortOnConnectFail = false,
-            ConnectTimeout = TimeoutMilliseconds,
-            SyncTimeout = TimeoutMilliseconds,
-            AsyncTimeout = TimeoutMilliseconds,
-            Ssl = false,
-            BacklogPolicy = BacklogPolicy.FailFast,
-        };
+        options.User = Username;
+        options.Password = Password;
+        options.AbortOnConnectFail = false;
+        options.ConnectTimeout = TimeoutMilliseconds;
+        options.SyncTimeout = TimeoutMilliseconds;
+        options.AsyncTimeout = TimeoutMilliseconds;
+        options.Ssl = false;
+        options.BacklogPolicy = BacklogPolicy.FailFast;
+        options.EndPoints.Clear();
         options.EndPoints.Add(Host!);
-
-        return options;
     }
 
     /// <inheritdoc/>

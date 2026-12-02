@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.Options;
+using StackExchange.Redis;
 
 namespace Altinn.Authorization.ServiceDefaults.Cache;
 
@@ -10,7 +11,7 @@ internal sealed class ConfigureRedisCacheOptionsFromAltinnCacheSettings
     : IConfigureNamedOptions<RedisCacheOptions>
     , IDisposable
 {
-    private readonly IOptionsMonitor<AltinnCacheSettings> _settings;
+    private readonly ConfigurationOptions _connectionOptions = new();
     private readonly IDisposable? _subscription;
 
     /// <summary>
@@ -20,11 +21,14 @@ internal sealed class ConfigureRedisCacheOptionsFromAltinnCacheSettings
         IOptionsMonitor<AltinnCacheSettings> settings,
         IOptionsMonitorCache<RedisCacheOptions> cache)
     {
-        _settings = settings;
-        _subscription = settings.OnChange((_, name) =>
+        settings.CurrentValue.Valkey.ConfigureConfigurationOptions(_connectionOptions);
+        _subscription = settings.OnChange((updated, name) =>
         {
             if (string.Equals(name, Microsoft.Extensions.Options.Options.DefaultName, StringComparison.Ordinal))
             {
+                // RedisCache retains its options and multiplexer. Update the shared connection options so
+                // subsequent handshakes use the new credentials, including after a failed reconnect.
+                updated.Valkey.ConfigureConfigurationOptions(_connectionOptions);
                 cache.Clear();
             }
         });
@@ -41,6 +45,6 @@ internal sealed class ConfigureRedisCacheOptionsFromAltinnCacheSettings
     /// <inheritdoc/>
     public void Configure(string? name, RedisCacheOptions options)
     {
-        options.ConfigurationOptions = _settings.CurrentValue.Valkey.CreateConfigurationOptions();
+        options.ConfigurationOptions = _connectionOptions;
     }
 }

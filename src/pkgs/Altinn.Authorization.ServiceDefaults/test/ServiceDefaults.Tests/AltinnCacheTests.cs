@@ -55,6 +55,40 @@ public class AltinnCacheTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task PasswordRotation_ExistingCacheReconnectsAfterConfigurationReload()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var instance = CreateInstance(out var configuration);
+        var cache = instance.GetRequiredService<IDistributedCache>();
+        await cache.SetStringAsync("key", "value", cancellationToken);
+
+        foreach (var password in new[] { "password-2", "password-3" })
+        {
+            await Server.ExecuteAsync("ACL", "SETUSER", User, "resetpass", $">{password}");
+            configuration["Altinn:Cache:Valkey:Password"] = password;
+            ((IConfigurationRoot)configuration).Reload();
+
+            // Force a new handshake; an already authenticated connection can survive a password change.
+            var killed = await Server.ExecuteAsync("CLIENT", "KILL", "USER", User);
+            ((long)killed).ShouldBeGreaterThan(0);
+
+            var stopwatch = Stopwatch.StartNew();
+            while (true)
+            {
+                try
+                {
+                    (await cache.GetStringAsync("key", cancellationToken)).ShouldBe("value");
+                    break;
+                }
+                catch (RedisConnectionException) when (stopwatch.Elapsed < TimeSpan.FromSeconds(15))
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public async Task ValueSetByOneInstance_IsReadByAnother()
     {
         await using var instanceA = CreateInstance();
@@ -154,8 +188,12 @@ public class AltinnCacheTests(ITestOutputHelper output)
         => _admin.GetServer(_admin.GetEndPoints()[0]);
 
     private ServiceProvider CreateInstance(TimeSpan? localCacheExpiration = null, ushort keyNamespaceVersion = 1)
+        => CreateInstance(out _, localCacheExpiration, keyNamespaceVersion);
+
+    private ServiceProvider CreateInstance(out ConfigurationManager configuration, TimeSpan? localCacheExpiration = null, ushort keyNamespaceVersion = 1)
     {
         var builder = Host.CreateApplicationBuilder();
+        configuration = builder.Configuration;
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Altinn:Cache:Valkey:Enabled"] = "true",
