@@ -16,9 +16,9 @@
     </When>
   </Choose>
   <ItemGroup>
-    <PackageVersion Include="coverlet.collector" Version="10.1.0" />
-    <PackageVersion Include="coverlet.mtp" Version="10.1.0" />
-    <PackageVersion Include="Microsoft.Build.Artifacts" Version="6.1.63" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
+    <PackageVersion Include="coverlet.mtp" Version="10.1.1" />
+    <PackageVersion Include="Microsoft.Build.Artifacts" Version="6.2.1" />
     <PackageVersion Include="Microsoft.Build.Framework" Version="18.9.6" />
     <PackageVersion Include="Microsoft.Build.Locator" Version="1.11.2" />
     <PackageVersion Include="Microsoft.Build.Tasks.Core" Version="18.9.6" />
