@@ -45,7 +45,9 @@ Calls without entry options use the configured cache lifetimes. When supplying `
 | `Altinn:Cache:DefaultLocalCacheExpiration` | Optional. Default lifetime in memory without a distributed tier. Default `00:05:00`, minimum `00:00:10` |
 | `Altinn:Cache:DefaultLocalCacheExpirationWithDistributedCache` | Optional. Default lifetime in memory with a distributed tier. Default `00:00:30`, minimum `00:00:10` |
 
-Password changes from reloadable configuration are applied to subsequent connection handshakes without restarting the application. Secret-backed environment variables still require a pod restart to receive a new value. The client does not use TLS; the service mesh encrypts the traffic.
+Configuration reloads refresh the mapped cache options, but the underlying cache libraries may capture settings when their instances are created. Changes to the Valkey `Host`, `MaximumPayloadBytes`, or default cache lifetimes may therefore require an application restart to take effect. In particular, refreshing the configured host does not guarantee that an existing connection switches servers; restart the application when moving to another Valkey server, especially if its credentials also differ. `Enabled` and `KeyNamespaceVersion` are used during service registration and require a restart to change. Runtime reconfiguration support for other settings depends on the underlying library versions.
+
+Password changes from reloadable configuration are applied to subsequent connection handshakes with the configured Valkey server without restarting the application. This supports credential rotation for that server, rather than moving the connection to another host. The client does not use TLS.
 
 Example Kubernetes configuration:
 
