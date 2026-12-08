@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/Altinn/altinn-authorization-utils/compare/pkg/CommandLine-v1.3.0...pkg/CommandLine-v1.4.0) (2026-12-08)
+
+
+### Features
+
+* **commandline:** support per-command environment variables ([#822](https://github.com/Altinn/altinn-authorization-utils/issues/822)) ([8b89a62](https://github.com/Altinn/altinn-authorization-utils/commit/8b89a62d422c97f432f9da37e3b1ce4d40a88bbb))
+
 ## [1.3.0](https://github.com/Altinn/altinn-authorization-utils/compare/pkg/CommandLine-v1.2.0...pkg/CommandLine-v1.3.0) (2026-10-23)
 
 
