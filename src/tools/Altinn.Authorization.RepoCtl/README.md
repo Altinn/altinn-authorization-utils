@@ -85,6 +85,12 @@ repoctl solutions check
 repoctl release-please check
 ```
 
+The `dotnet format` check sets `FormatTimeBuild=true` in the formatter's process
+environment, making it available as an MSBuild property during formatting. Use
+`Condition="'$(FormatTimeBuild)' == 'true'"` in MSBuild files to adjust properties
+for formatting. This marker is scoped to the formatter process and is not set
+for other RepoCtl checks.
+
 In a GitHub Actions pull request context, `repoctl check` also validates the PR
 title using Conventional Commits: `type(scope)!: description`. The lowercase type
 and nonempty description are required; the scope and breaking-change `!` are
