@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.2](https://github.com/Altinn/altinn-authorization-utils/compare/pkg/RepoCtl-v2.2.1...pkg/RepoCtl-v2.2.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **repoctl:** set FormatTimeBuild during formatting ([#823](https://github.com/Altinn/altinn-authorization-utils/issues/823)) ([bea88d7](https://github.com/Altinn/altinn-authorization-utils/commit/bea88d76758db5543ab6135180f5631ae44c1a7a))
+
 ## [2.2.1](https://github.com/Altinn/altinn-authorization-utils/compare/pkg/RepoCtl-v2.2.0...pkg/RepoCtl-v2.2.1) (2026-11-17)
 
 
