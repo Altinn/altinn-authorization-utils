@@ -14,5 +14,6 @@ internal sealed class DotnetFormatCheck
 
     protected override Command CreateCommand(AltinnRepository repository)
         => Command.Create("dotnet", "format", "--verify-no-changes")
+            .WithEnvironmentVariable("FormatTimeBuild", "true")
             .WithWorkingDirectory(repository.RootDirectory.FullName);
 }
