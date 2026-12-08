@@ -29,6 +29,7 @@ public sealed class Command
     private readonly string _filename;
     private readonly ImmutableArray<string> _arguments;
     private readonly string? _workingDirectory;
+    private readonly ImmutableDictionary<string, string?> _environmentVariables;
 
     /// <summary>
     /// Gets the filename of the command to execute.
@@ -42,7 +43,7 @@ public sealed class Command
     public ImmutableArray<string> Arguments
         => _arguments;
 
-    private Command(string filename, ImmutableArray<string> arguments, string? workingDirectory)
+    private Command(string filename, ImmutableArray<string> arguments, string? workingDirectory, ImmutableDictionary<string, string?>? environmentVariables = null)
     {
         Guard.IsNotNullOrEmpty(filename);
 
@@ -54,6 +55,7 @@ public sealed class Command
         _filename = filename;
         _arguments = arguments;
         _workingDirectory = workingDirectory;
+        _environmentVariables = environmentVariables ?? ImmutableDictionary.Create<string, string?>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -65,7 +67,20 @@ public sealed class Command
     {
         Guard.IsNotNullOrEmpty(workingDirectory);
 
-        return new Command(_filename, _arguments, workingDirectory);
+        return new Command(_filename, _arguments, workingDirectory, _environmentVariables);
+    }
+
+    /// <summary>
+    /// Creates a new command with an environment variable overridden for the child process.
+    /// </summary>
+    /// <param name="name">The environment variable name.</param>
+    /// <param name="value">The value, or null to remove the variable from the child environment.</param>
+    /// <returns>A new <see cref="Command"/> instance with the environment override.</returns>
+    public Command WithEnvironmentVariable(string name, string? value)
+    {
+        Guard.IsNotNullOrEmpty(name);
+
+        return new Command(_filename, _arguments, _workingDirectory, _environmentVariables.SetItem(name, value));
     }
 
     /// <inheritdoc/>
@@ -298,6 +313,11 @@ public sealed class Command
         foreach (var arg in _arguments)
         {
             startInfo.ArgumentList.Add(arg);
+        }
+
+        foreach (var (name, value) in _environmentVariables)
+        {
+            startInfo.Environment[name] = value;
         }
 
         var process = Process.Start(startInfo);
