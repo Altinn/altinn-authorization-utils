@@ -43,7 +43,11 @@ public abstract class BasePlatformAccessTokenSigningKeyProvider
             key: cacheKey,
             state: (Self: this, Issuer: issuer),
             factory: (state, cancellationToken) => GetKeyData(state.Self, state.Issuer, cancellationToken),
-            options: new HybridCacheEntryOptions { Expiration = TimeSpan.FromSeconds(settings.CacheCertLifetimeInSeconds) },
+            options: new HybridCacheEntryOptions
+            {
+                Expiration = TimeSpan.FromSeconds(settings.CacheCertLifetimeInSeconds),
+                Flags = HybridCacheEntryFlags.DisableDistributedCache,
+            },
             cancellationToken: cancellationToken);
 
         if (string.IsNullOrEmpty(keyData))
