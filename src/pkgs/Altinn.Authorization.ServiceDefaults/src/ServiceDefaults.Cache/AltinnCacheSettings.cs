@@ -1,24 +1,18 @@
-using Microsoft.Extensions.Options;
 using System.ComponentModel.DataAnnotations;
 
 namespace Altinn.Authorization.ServiceDefaults.Cache;
 
 /// <summary>
-/// Cache settings, bound from <c>Altinn:Cache</c>.
+/// Reloadable cache policy settings, bound from <c>Altinn:Cache</c>.
 /// </summary>
 public sealed class AltinnCacheSettings
     : IValidatableObject
 {
+
     /// <summary>
     /// The configuration section the settings are bound from.
     /// </summary>
     public const string SectionName = "Altinn:Cache";
-
-    /// <summary>
-    /// Gets or sets the connection settings for the distributed Valkey cache tier.
-    /// </summary>
-    [ValidateObjectMembers]
-    public AltinnValkeyCacheSettings Valkey { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the largest value (in bytes) written to the distributed tier. Larger values stay in the local
@@ -38,9 +32,8 @@ public sealed class AltinnCacheSettings
     public TimeSpan DefaultLocalCacheExpiration { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Gets or sets how long a value lives in the local (in-memory) tier when the distributed tier is active. This
-    /// bounds how long an instance can serve a value that another instance has removed or replaced. Defaults to
-    /// 30 seconds. Must be at least ten seconds.
+    /// Gets or sets how long a value lives in the local (in-memory) tier when the distributed tier is active.
+    /// Defaults to 30 seconds. Must be at least ten seconds.
     /// </summary>
     public TimeSpan DefaultLocalCacheExpirationWithDistributedCache { get; set; } = TimeSpan.FromSeconds(30);
 

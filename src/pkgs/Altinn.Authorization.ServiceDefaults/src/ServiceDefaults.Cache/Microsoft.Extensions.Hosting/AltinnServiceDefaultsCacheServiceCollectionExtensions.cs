@@ -3,6 +3,7 @@ using Altinn.Authorization.ServiceDefaults;
 using Altinn.Authorization.ServiceDefaults.Cache;
 using CommunityToolkit.Diagnostics;
 using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,11 +25,11 @@ public static class AltinnServiceDefaultsCacheServiceCollectionExtensions
         /// The local tier is always available; the distributed Valkey tier is registered when enabled in
         /// <c>Altinn:Cache:Valkey</c>.
         /// </summary>
-        /// <param name="configure">An optional callback to customize the cache settings after binding configuration.</param>
+        /// <param name="configure">An optional callback to customize startup connection settings after binding configuration.</param>
         /// <returns>An <see cref="IHybridCacheBuilder"/> for further cache configuration.</returns>
         /// <exception cref="InvalidOperationException">No Altinn service descriptor is registered.</exception>
         public IHybridCacheBuilder AddAltinnCache(
-            Action<AltinnCacheSettings>? configure = null)
+            Action<AltinnCacheStartupSettings>? configure = null)
         {
             Guard.IsNotNull(builder);
 
@@ -43,13 +44,13 @@ public static class AltinnServiceDefaultsCacheServiceCollectionExtensions
         /// <c>Altinn:Cache:Valkey</c>. The selected mode is reported by the pre-start logger.
         /// </summary>
         /// <param name="serviceName">The service name included in the distributed cache key prefix.</param>
-        /// <param name="configure">An optional callback to customize the cache settings after binding configuration.</param>
+        /// <param name="configure">An optional callback to customize startup connection settings after binding configuration.</param>
         /// <returns>An <see cref="IHybridCacheBuilder"/> for further cache configuration.</returns>
         /// <exception cref="ArgumentException"><paramref name="serviceName"/> is empty or whitespace.</exception>
         /// <exception cref="ArgumentNullException"><paramref name="serviceName"/> is null.</exception>
         public IHybridCacheBuilder AddAltinnCache(
             string serviceName,
-            Action<AltinnCacheSettings>? configure = null)
+            Action<AltinnCacheStartupSettings>? configure = null)
         {
             Guard.IsNotNull(builder);
             Guard.IsNotNullOrWhiteSpace(serviceName);
@@ -64,13 +65,24 @@ public static class AltinnServiceDefaultsCacheServiceCollectionExtensions
             }
 
             services.Add(Marker.Descriptor);
-            AltinnCacheSettings settings = new();
+            AltinnCacheStartupSettings settings = new();
             builder.Configuration.GetSection(AltinnCacheSettings.SectionName).Bind(settings);
             configure?.Invoke(settings);
 
+            var validation = new DataAnnotationValidateOptions<AltinnCacheStartupSettings>(Microsoft.Extensions.Options.Options.DefaultName)
+                .Validate(Microsoft.Extensions.Options.Options.DefaultName, settings);
+            if (validation.Failed)
+            {
+                throw new OptionsValidationException(Microsoft.Extensions.Options.Options.DefaultName, typeof(AltinnCacheStartupSettings), validation.Failures);
+            }
+
+            settings.MakeReadOnly();
+            services.AddSingleton(settings);
+
+            // Keep the reloadable view separate from the startup snapshot. Validate cache policy
+            // here; connection settings are validated at startup and credentials reload separately.
             services.AddOptions<AltinnCacheSettings>()
                 .BindConfiguration(AltinnCacheSettings.SectionName)
-                .Configure(options => configure?.Invoke(options))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
@@ -81,11 +93,18 @@ public static class AltinnServiceDefaultsCacheServiceCollectionExtensions
                 var instanceName = $"{serviceName}:{settings.Valkey.KeyNamespaceVersion}:";
                 logger.Log($"Configuring Valkey distributed cache with instance name '{instanceName}'");
                 services.AddStackExchangeRedisCache(o => o.InstanceName = instanceName);
+                services.AddOptions<AltinnValkeyCacheCredentials>()
+                    .BindConfiguration($"{AltinnCacheSettings.SectionName}:Valkey");
+                services.AddHostedService<ValkeyCacheStartupInitializer>();
                 services.AddSingleton<IConfigureOptions<RedisCacheOptions>, ConfigureRedisCacheOptionsFromAltinnCacheSettings>();
             }
             else
             {
                 logger.Log("Configuring local (in-memory) cache only");
+                // Isolate HybridCache from distributed caches registered by other components,
+                // including for removals and calls with explicit entry options.
+                services.AddKeyedSingleton<IDistributedCache, MemoryDistributedCache>(Marker.Descriptor);
+                services.Configure<HybridCacheOptions>(options => options.DistributedCacheServiceKey = Marker.Descriptor);
             }
 
             return cacheBuilder;

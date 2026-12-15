@@ -1,6 +1,7 @@
 using Altinn.Authorization.ServiceDefaults.Cache;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -14,17 +15,19 @@ public class AltinnCacheSettingsTests
     {
         using var provider = CreateProvider([]);
 
-        var settings = provider.GetRequiredService<IOptions<AltinnCacheSettings>>().Value;
+        var settings = provider.GetRequiredService<AltinnCacheStartupSettings>();
 
         settings.Valkey.Enabled.ShouldBeFalse();
         settings.Valkey.KeyNamespaceVersion.ShouldBe((ushort)1);
         settings.Valkey.Host.ShouldBeNull();
-        settings.Valkey.Username.ShouldBeNull();
-        settings.Valkey.Password.ShouldBeNull();
-        settings.MaximumPayloadBytes.ShouldBe(1024 * 1024);
-        settings.DefaultDistributedCacheExpiration.ShouldBe(TimeSpan.FromMinutes(5));
-        settings.DefaultLocalCacheExpiration.ShouldBe(TimeSpan.FromMinutes(5));
-        settings.DefaultLocalCacheExpirationWithDistributedCache.ShouldBe(TimeSpan.FromSeconds(30));
+        var credentials = provider.GetRequiredService<IOptions<AltinnValkeyCacheCredentials>>().Value;
+        credentials.Username.ShouldBeNull();
+        credentials.Password.ShouldBeNull();
+        var policy = provider.GetRequiredService<IOptions<AltinnCacheSettings>>().Value;
+        policy.MaximumPayloadBytes.ShouldBe(1024 * 1024);
+        policy.DefaultDistributedCacheExpiration.ShouldBe(TimeSpan.FromMinutes(5));
+        policy.DefaultLocalCacheExpiration.ShouldBe(TimeSpan.FromMinutes(5));
+        policy.DefaultLocalCacheExpirationWithDistributedCache.ShouldBe(TimeSpan.FromSeconds(30));
     }
 
     [Fact]
@@ -43,46 +46,52 @@ public class AltinnCacheSettingsTests
             ["Altinn:Cache:DefaultLocalCacheExpirationWithDistributedCache"] = "00:00:20",
         });
 
-        var settings = provider.GetRequiredService<IOptions<AltinnCacheSettings>>().Value;
+        var settings = provider.GetRequiredService<AltinnCacheStartupSettings>();
 
         settings.Valkey.Enabled.ShouldBeTrue();
         settings.Valkey.KeyNamespaceVersion.ShouldBe(ushort.MaxValue);
         settings.Valkey.Host.ShouldBe("valkey:6379");
-        settings.Valkey.Username.ShouldBe("app");
-        settings.Valkey.Password.ShouldBe("password");
-        settings.MaximumPayloadBytes.ShouldBe(2048);
-        settings.DefaultDistributedCacheExpiration.ShouldBe(TimeSpan.FromMinutes(10));
-        settings.DefaultLocalCacheExpiration.ShouldBe(TimeSpan.FromSeconds(15));
-        settings.DefaultLocalCacheExpirationWithDistributedCache.ShouldBe(TimeSpan.FromSeconds(20));
+        var credentials = provider.GetRequiredService<IOptions<AltinnValkeyCacheCredentials>>().Value;
+        credentials.Username.ShouldBe("app");
+        credentials.Password.ShouldBe("password");
+        var policy = provider.GetRequiredService<IOptions<AltinnCacheSettings>>().Value;
+        policy.MaximumPayloadBytes.ShouldBe(2048);
+        policy.DefaultDistributedCacheExpiration.ShouldBe(TimeSpan.FromMinutes(10));
+        policy.DefaultLocalCacheExpiration.ShouldBe(TimeSpan.FromSeconds(15));
+        policy.DefaultLocalCacheExpirationWithDistributedCache.ShouldBe(TimeSpan.FromSeconds(20));
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData(" \t")]
-    public void Disabled_DoesNotValidateCredentials(string? value)
+    public async Task Disabled_HostStartsWithInvalidConnectionSettings(string? value)
     {
-        using var provider = CreateProvider(new()
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            [AltinnPreStartLogger.DisableConfigKey] = "true",
             ["Altinn:Cache:Valkey:Enabled"] = "false",
             ["Altinn:Cache:Valkey:Host"] = value,
             ["Altinn:Cache:Valkey:Username"] = value,
             ["Altinn:Cache:Valkey:Password"] = value,
         });
-
-        provider.GetRequiredService<IOptions<AltinnCacheSettings>>().Value.Valkey.Enabled.ShouldBeFalse();
+        builder.AddAltinnCache("settings-test");
+        using var host = builder.Build();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Theory]
-    [InlineData(nameof(AltinnValkeyCacheSettings.Host), null)]
-    [InlineData(nameof(AltinnValkeyCacheSettings.Host), "")]
-    [InlineData(nameof(AltinnValkeyCacheSettings.Host), " \t")]
-    [InlineData(nameof(AltinnValkeyCacheSettings.Username), null)]
-    [InlineData(nameof(AltinnValkeyCacheSettings.Username), "")]
-    [InlineData(nameof(AltinnValkeyCacheSettings.Username), " \t")]
-    [InlineData(nameof(AltinnValkeyCacheSettings.Password), null)]
-    [InlineData(nameof(AltinnValkeyCacheSettings.Password), "")]
-    [InlineData(nameof(AltinnValkeyCacheSettings.Password), " \t")]
+    [InlineData(nameof(AltinnValkeyCacheStartupSettings.Host), null)]
+    [InlineData(nameof(AltinnValkeyCacheStartupSettings.Host), "")]
+    [InlineData(nameof(AltinnValkeyCacheStartupSettings.Host), " \t")]
+    [InlineData(nameof(AltinnValkeyCacheCredentials.Username), null)]
+    [InlineData(nameof(AltinnValkeyCacheCredentials.Username), "")]
+    [InlineData(nameof(AltinnValkeyCacheCredentials.Username), " \t")]
+    [InlineData(nameof(AltinnValkeyCacheCredentials.Password), null)]
+    [InlineData(nameof(AltinnValkeyCacheCredentials.Password), "")]
+    [InlineData(nameof(AltinnValkeyCacheCredentials.Password), " \t")]
     public void Enabled_RejectsMissingCredential(string member, string? value)
     {
         var configuration = new Dictionary<string, string?>
@@ -93,27 +102,32 @@ public class AltinnCacheSettingsTests
             ["Altinn:Cache:Valkey:Password"] = "password",
         };
         configuration[$"Altinn:Cache:Valkey:{member}"] = value;
-        using var provider = CreateProvider(configuration);
-
-        var exception = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<AltinnCacheSettings>>().Value);
+        var exception = Should.Throw<OptionsValidationException>(() =>
+        {
+            using var provider = CreateProvider(configuration);
+            provider.GetRequiredService<IOptions<RedisCacheOptions>>().Value.ShouldNotBeNull();
+        });
 
         var failure = exception.Failures.ShouldHaveSingleItem();
-        failure.ShouldContain("AltinnCacheSettings.Valkey");
+        if (member == nameof(AltinnValkeyCacheStartupSettings.Host))
+        {
+            failure.ShouldContain($"{nameof(AltinnCacheStartupSettings)}.Valkey");
+        }
         failure.ShouldContain($"{member} is required when Valkey is enabled");
     }
 
     [Fact]
-    public void EnabledWithoutCredentials_ReportsAllMissingMembers()
+    public void EnabledWithoutCredentials_ReportsBothMissingCredentials()
     {
         using var provider = CreateProvider(new()
         {
             ["Altinn:Cache:Valkey:Enabled"] = "true",
+            ["Altinn:Cache:Valkey:Host"] = "valkey:6379",
         });
 
-        var exception = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<AltinnCacheSettings>>().Value);
+        var exception = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<RedisCacheOptions>>().Value);
 
-        exception.Failures.Count().ShouldBe(3);
-        exception.Failures.ShouldContain(f => f.Contains("Host is required"));
+        exception.Failures.Count().ShouldBe(2);
         exception.Failures.ShouldContain(f => f.Contains("Username is required"));
         exception.Failures.ShouldContain(f => f.Contains("Password is required"));
     }
@@ -159,45 +173,32 @@ public class AltinnCacheSettingsTests
         settings.DefaultLocalCacheExpirationWithDistributedCache.ShouldBe(TimeSpan.Parse(local));
     }
 
-    [Fact]
-    public void InvalidParentAndNestedSettings_ReportsAllFailures()
-    {
-        using var provider = CreateProvider(new()
-        {
-            ["Altinn:Cache:Valkey:Enabled"] = "true",
-            ["Altinn:Cache:DefaultDistributedCacheExpiration"] = "00:00:00",
-            ["Altinn:Cache:DefaultLocalCacheExpiration"] = "00:00:00",
-            ["Altinn:Cache:DefaultLocalCacheExpirationWithDistributedCache"] = "00:00:00",
-        });
-
-        var exception = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<AltinnCacheSettings>>().Value);
-
-        exception.Failures.Count().ShouldBe(6);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void ZeroKeyVersion_IsRejectedOnlyWhenEnabled(bool enabled)
     {
-        using var provider = CreateProvider(new()
+        var configuration = new Dictionary<string, string?>
         {
             ["Altinn:Cache:Valkey:Enabled"] = enabled.ToString(),
             ["Altinn:Cache:Valkey:Host"] = "valkey:6379",
             ["Altinn:Cache:Valkey:Username"] = "app",
             ["Altinn:Cache:Valkey:Password"] = "password",
             ["Altinn:Cache:Valkey:KeyNamespaceVersion"] = "0",
-        });
-        var options = provider.GetRequiredService<IOptions<AltinnCacheSettings>>();
+        };
 
         if (enabled)
         {
-            var exception = Should.Throw<OptionsValidationException>(() => options.Value);
-            exception.Failures.ShouldHaveSingleItem().ShouldContain(nameof(AltinnValkeyCacheSettings.KeyNamespaceVersion));
+            var exception = Should.Throw<OptionsValidationException>(() =>
+            {
+                using var provider = CreateProvider(configuration);
+            });
+            exception.Failures.ShouldHaveSingleItem().ShouldContain(nameof(AltinnValkeyCacheStartupSettings.KeyNamespaceVersion));
         }
         else
         {
-            options.Value.Valkey.KeyNamespaceVersion.ShouldBe((ushort)0);
+            using var provider = CreateProvider(configuration);
+            provider.GetRequiredService<AltinnCacheStartupSettings>().Valkey.KeyNamespaceVersion.ShouldBe((ushort)0);
         }
     }
 
@@ -250,12 +251,11 @@ public class AltinnCacheSettingsTests
 
     private static ServiceProvider CreateProvider(Dictionary<string, string?> values)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
-        var services = new ServiceCollection();
-        services.AddOptions<AltinnCacheSettings>()
-            .Bind(configuration.GetSection(AltinnCacheSettings.SectionName))
-            .ValidateDataAnnotations();
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+        values[AltinnPreStartLogger.DisableConfigKey] = "true";
+        builder.Configuration.AddInMemoryCollection(values);
+        builder.AddAltinnCache("settings-test");
 
-        return services.BuildServiceProvider();
+        return builder.Services.BuildServiceProvider();
     }
 }

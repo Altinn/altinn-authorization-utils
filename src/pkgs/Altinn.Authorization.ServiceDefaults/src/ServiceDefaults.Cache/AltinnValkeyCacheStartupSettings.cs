@@ -5,38 +5,81 @@ using StackExchange.Redis;
 namespace Altinn.Authorization.ServiceDefaults.Cache;
 
 /// <summary>
-/// Connection settings for the distributed Valkey cache tier, bound from <c>Altinn:Cache:Valkey</c>.
+/// Startup connection settings for the distributed Valkey cache tier, bound from <c>Altinn:Cache:Valkey</c>.
 /// </summary>
-public sealed class AltinnValkeyCacheSettings
+public sealed class AltinnValkeyCacheStartupSettings
     : IValidatableObject
 {
     private const int TimeoutMilliseconds = 200;
+    private bool _isReadOnly;
 
     /// <summary>
     /// Gets or sets whether the distributed Valkey cache tier is enabled. Defaults to false.
     /// </summary>
-    public bool Enabled { get; set; }
+    public bool Enabled
+    {
+        get => field;
+        set
+        {
+            ThrowIfReadOnly();
+            field = value;
+        }
+    }
 
     /// <summary>
     /// Gets or sets the version included in the cache key prefix. Bump it when the shape of a cached type changes.
     /// Must be at least one when Valkey is enabled. Defaults to one.
     /// </summary>
-    public ushort KeyNamespaceVersion { get; set; } = 1;
+    public ushort KeyNamespaceVersion
+    {
+        get => field;
+        set
+        {
+            ThrowIfReadOnly();
+            field = value;
+        }
+    } = 1;
 
     /// <summary>
     /// Gets or sets the Valkey host, optionally with port (<c>host:6379</c>).
     /// </summary>
-    public string? Host { get; set; }
+    public string? Host
+    {
+        get => field;
+        set
+        {
+            ThrowIfReadOnly();
+            field = value;
+        }
+    }
 
     /// <summary>
-    /// Gets or sets the ACL user name.
+    /// Gets or sets whether Redis exception details are disabled in Debug builds. Defaults to false.
+    /// Details are always disabled in Release builds.
     /// </summary>
-    public string? Username { get; set; }
+    public bool DisableExceptionDetails
+    {
+        get => field;
+        set
+        {
+            ThrowIfReadOnly();
+            field = value;
+        }
+    }
 
     /// <summary>
-    /// Gets or sets the password.
+    /// Makes these settings read-only. Repeated calls have no effect.
     /// </summary>
-    public string? Password { get; set; }
+    internal void MakeReadOnly()
+        => _isReadOnly = true;
+
+    private void ThrowIfReadOnly()
+    {
+        if (_isReadOnly)
+        {
+            throw new InvalidOperationException("Valkey startup settings are read-only.");
+        }
+    }
 
     /// <summary>
     /// Configures connection options with no TLS (the mesh encrypts), 200 ms timeouts, no abort when the first connect
@@ -49,8 +92,6 @@ public sealed class AltinnValkeyCacheSettings
             ThrowHelper.ThrowInvalidOperationException("Valkey is not enabled");
         }
 
-        options.User = Username;
-        options.Password = Password;
         options.AbortOnConnectFail = false;
         options.ConnectTimeout = TimeoutMilliseconds;
         options.SyncTimeout = TimeoutMilliseconds;
@@ -59,6 +100,12 @@ public sealed class AltinnValkeyCacheSettings
         options.BacklogPolicy = BacklogPolicy.FailFast;
         options.EndPoints.Clear();
         options.EndPoints.Add(Host!);
+
+#if !DEBUG
+        options.IncludeDetailInExceptions = false;
+#else
+        options.IncludeDetailInExceptions = !DisableExceptionDetails;
+#endif
     }
 
     /// <inheritdoc/>
@@ -77,16 +124,6 @@ public sealed class AltinnValkeyCacheSettings
         if (KeyNamespaceVersion == 0)
         {
             yield return new ValidationResult("Key version must be at least one when Valkey is enabled", [nameof(KeyNamespaceVersion)]);
-        }
-
-        if (string.IsNullOrWhiteSpace(Username))
-        {
-            yield return new ValidationResult("Username is required when Valkey is enabled", [nameof(Username)]);
-        }
-
-        if (string.IsNullOrWhiteSpace(Password))
-        {
-            yield return new ValidationResult("Password is required when Valkey is enabled", [nameof(Password)]);
         }
     }
 }
