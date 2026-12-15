@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1](https://github.com/Altinn/altinn-authorization-utils/compare/tool/Cli-v3.0.0...tool/Cli-v3.0.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** pin Microsoft.Bcl.Cryptography to patched 10.0.16 ([#830](https://github.com/Altinn/altinn-authorization-utils/issues/830)) ([2c5ec22](https://github.com/Altinn/altinn-authorization-utils/commit/2c5ec22c11b8a388f05d641c9e35c9917ba54f24))
+
 ## [3.0.0](https://github.com/Altinn/altinn-authorization-utils/compare/Altinn.Cli-v2.0.0...Altinn.Cli-v3.0.0) (2026-08-25)
 
 
