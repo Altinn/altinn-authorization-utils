@@ -1,5 +1,27 @@
 # Changelog
 
+## [7.0.0](https://github.com/Altinn/altinn-authorization-utils/compare/pkg/ServiceDefaults-v6.0.0...pkg/ServiceDefaults-v7.0.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **httpclient:** AddPlatformAccessTokenHandler now retrieves a platform access token on startup by default; token generation or retrieval failures prevent the host from starting. Pass validateOnStart: false to retain on-demand token retrieval, including for custom providers that require request-specific data unavailable during startup. Its public signature now includes a bool parameter, so applications and libraries compiled against the previous signature must be rebuilt when upgrading.
+* **httpclient-maskinporten:** AddMaskinPortenHandler now validates named clients on startup by default; token request failures prevent the host from starting. Pass validateOnStart: false to retain on-demand token retrieval. Its public signature changes from two parameters to three, so applications and libraries compiled against the previous signature must be rebuilt when upgrading.
+
+### Features
+
+* add shared HybridCache registration with optional Valkey tier ([#804](https://github.com/Altinn/altinn-authorization-utils/issues/804)) ([74f9fb4](https://github.com/Altinn/altinn-authorization-utils/commit/74f9fb4737f87e8abf076b260713b1f0cf97e052))
+* **httpclient-maskinporten:** validate named clients on startup ([#816](https://github.com/Altinn/altinn-authorization-utils/issues/816)) ([1dbcd16](https://github.com/Altinn/altinn-authorization-utils/commit/1dbcd169696efd614053817591883920c95ea17b))
+* **httpclient:** validate platform access tokens on startup ([#817](https://github.com/Altinn/altinn-authorization-utils/issues/817)) ([50aee4e](https://github.com/Altinn/altinn-authorization-utils/commit/50aee4eeba10d44b41334b42a5a84f85a9123ea4))
+* move pre-start logger to abstractions ([#810](https://github.com/Altinn/altinn-authorization-utils/issues/810)) ([3db26ee](https://github.com/Altinn/altinn-authorization-utils/commit/3db26ee111208409bff55f7af7d61d525bdd62ec))
+* move service descriptor extensions to abstractions ([#812](https://github.com/Altinn/altinn-authorization-utils/issues/812)) ([8faa79a](https://github.com/Altinn/altinn-authorization-utils/commit/8faa79a01f1529252d214d2698afc5fe25a0f907))
+
+
+### Bug Fixes
+
+* **deps:** pin Microsoft.Bcl.Cryptography to patched 10.0.16 ([#830](https://github.com/Altinn/altinn-authorization-utils/issues/830)) ([2c5ec22](https://github.com/Altinn/altinn-authorization-utils/commit/2c5ec22c11b8a388f05d641c9e35c9917ba54f24))
+* **httpclient-maskinporten:** reload Maskinporten client options when configuration changes ([#814](https://github.com/Altinn/altinn-authorization-utils/issues/814)) ([db6cf4b](https://github.com/Altinn/altinn-authorization-utils/commit/db6cf4b8cf482b7b5c6fe7e28a3770ddd1c03be8))
+
 ## [6.0.0](https://github.com/Altinn/altinn-authorization-utils/compare/Altinn.Authorization.ServiceDefaults-v5.5.0...Altinn.Authorization.ServiceDefaults-v6.0.0) (2026-08-14)
 
 
